@@ -1,0 +1,24 @@
+# 依赖与构建产物
+node_modules/
+out/
+dist/
+*.log
+
+# 运行期数据（曲库索引、波形缓存、临时解密工作区）
+data/
+tmp/
+
+# ffmpeg 两个可执行文件各 76MB，不进版本库；放到 vendor/ffmpeg/ 下即可
+vendor/ffmpeg/*.exe
+
+# 解密工具的原始拷贝（vendor/unlock-kugou 已有同一份）
+/unlock-kugou/
+
+# 编辑器 / 系统杂项
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 工具相关元数据
+.workbuddy/

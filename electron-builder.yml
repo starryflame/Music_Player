@@ -1,0 +1,27 @@
+appId: com.local.musicplayer
+productName: 本地音乐
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  - from: vendor
+    to: vendor
+asarUnpack: []
+win:
+  target:
+    - target: portable
+      arch: [x64]
+    - target: nsis
+      arch: [x64]
+  artifactName: ${productName}-${version}-${arch}.${ext}
+portable:
+  artifactName: 本地音乐-${version}.exe
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  createDesktopShortcut: true
+  shortcutName: 本地音乐
