@@ -5,19 +5,40 @@ import LibraryView from './components/LibraryView'
 import EditorView from './components/EditorView'
 import PlayerBar from './components/PlayerBar'
 import ScanModal from './components/ScanModal'
+import PhoneUpload from './components/PhoneUpload'
 import Toasts from './components/Toasts'
 import { useLib } from './store'
 import { usePlayer } from './player'
+import { api } from './api'
 
 export default function App() {
   const view = useLib((s) => s.view)
   const init = useLib((s) => s.init)
   const openEditor = useLib((s) => s.openEditor)
   const [scanOpen, setScanOpen] = useState(false)
+  const [phoneOpen, setPhoneOpen] = useState(false)
 
   useEffect(() => {
     void init()
   }, [init])
+
+  // 后端数据可能被外部改动（比如手机传歌、解密入库），轻量轮询，有变化就刷新
+  useEffect(() => {
+    let last: string | null = null
+    const tick = async () => {
+      try {
+        const s = await api.stats()
+        const key = `${s.tracks}:${s.playlists}:${s.items}`
+        if (last !== null && key !== last) void useLib.getState().refresh()
+        last = key
+      } catch {
+        /* 服务未就绪时忽略 */
+      }
+    }
+    void tick()
+    const timer = window.setInterval(tick, 4000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -47,12 +68,17 @@ export default function App() {
 
   return (
     <div className="app">
-      <TitleBar onOpenScan={() => setScanOpen(true)} onOpenEditor={() => openEditor()} />
+      <TitleBar
+        onOpenScan={() => setScanOpen(true)}
+        onOpenEditor={() => openEditor()}
+        onOpenPhone={() => setPhoneOpen(true)}
+      />
       <Sidebar onOpenScan={() => setScanOpen(true)} />
       <main className="main">{view.type === 'editor' ? <EditorView /> : <LibraryView />}</main>
       <PlayerBar />
       <Toasts />
       {scanOpen && <ScanModal onClose={() => setScanOpen(false)} />}
+      {phoneOpen && <PhoneUpload onClose={() => setPhoneOpen(false)} />}
     </div>
   )
 }

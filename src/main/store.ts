@@ -206,6 +206,13 @@ export class Store extends EventEmitter {
     return this.createPlaylist(name, 'folder', folderPath)
   }
 
+  /** 轻量统计，供前端轮询判断是否有变化（不传全量曲库） */
+  stats(): { tracks: number; playlists: number; items: number } {
+    let items = 0
+    for (const id of Object.keys(this.data.items)) items += this.data.items[id].length
+    return { tracks: this.data.tracks.length, playlists: this.data.playlists.length, items }
+  }
+
   getItems(playlistId: string): PlaylistItem[] {
     return this.data.items[playlistId] ?? []
   }

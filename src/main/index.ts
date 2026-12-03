@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { startServer } from './server'
+import { startLanServer } from './uploadServer'
 import { defaultExportDir, isDev } from './paths'
 import { getStore } from './store'
 
@@ -227,6 +228,15 @@ if (!gotLock) {
     }
 
     const port = Number(apiBase.split(':').pop()) || desiredPort
+
+    // 手机传歌：单独一个只做上传的局域网服务，不暴露主 API
+    try {
+      const lan = await startLanServer()
+      log('lan ready', lan.url)
+    } catch (e) {
+      log('手机传歌服务启动失败', String(e))
+    }
+
     createWindow(port)
 
     app.on('activate', () => {

@@ -1,12 +1,13 @@
 import { useUi } from '../store'
-import { IconImport, IconScissors, IconSearch } from '../icons'
+import { IconImport, IconPhone, IconScissors, IconSearch } from '../icons'
 
 interface Props {
   onOpenScan: () => void
   onOpenEditor: () => void
+  onOpenPhone: () => void
 }
 
-export default function TitleBar({ onOpenScan, onOpenEditor }: Props) {
+export default function TitleBar({ onOpenScan, onOpenEditor, onOpenPhone }: Props) {
   const search = useUi((s) => s.search)
   const setSearch = useUi((s) => s.setSearch)
 
@@ -31,6 +32,9 @@ export default function TitleBar({ onOpenScan, onOpenEditor }: Props) {
         )}
       </div>
       <div className="tb-spacer" />
+      <button className="btn no-drag" onClick={onOpenPhone} title="用手机扫码传歌">
+        <IconPhone /> 手机传歌
+      </button>
       <button className="btn no-drag" onClick={onOpenEditor}>
         <IconScissors /> 剪辑台
       </button>

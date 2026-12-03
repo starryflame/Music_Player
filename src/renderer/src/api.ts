@@ -61,6 +61,10 @@ export const api = {
       body: JSON.stringify({ root, ...opts })
     }),
   job: (id: string) => req<Job>(`/api/jobs/${id}`),
+  lan: () =>
+    req<{ enabled: boolean; url: string; port: number; inbox: string; error?: string }>('/api/lan'),
+  lanQr: () => `${BASE}/api/lan/qr?t=${Date.now()}`,
+  stats: () => req<{ tracks: number; playlists: number; items: number }>('/api/stats'),
   prepare: (trackId: string) =>
     req<{ track: Track; duration: number; hasVideo: boolean; transcoded: boolean; url: string }>(
       '/api/editor/prepare',

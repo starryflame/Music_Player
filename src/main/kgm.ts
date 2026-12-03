@@ -1,14 +1,52 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { copyFile, mkdir, readdir, rename, rm, stat } from 'node:fs/promises'
+import { copyFile, mkdir, open, readdir, rename, rm, stat } from 'node:fs/promises'
 import { basename, dirname, extname, join, parse } from 'node:path'
 import { tempDir, UNLOCK_EXE, UNLOCK_MASK } from './paths'
-import { probe } from './ffmpeg'
+import { validateMedia } from './ffmpeg'
+import { AUDIO_EXT, VIDEO_EXT } from './store'
 
 const SIZE_LIMIT = 78 * 1024 * 1024
 const BATCH_SIZE = 10
 const OUT_DIR = 'kgm-vpr-out'
 const BACKUP_DIR = '.kgm-backup'
+
+// 酷狗加密文件的真实文件头（实测自真实 kgm 文件）
+const KGM_MAGIC = Buffer.from([0x7c, 0xd5, 0x32, 0xeb, 0x86, 0x02])
+const VPR_MAGIC = Buffer.from([0x05, 0x28, 0xbc, 0x96, 0xe9, 0xe4])
+
+/**
+ * 按文件头判断是不是加密文件。
+ * 不能只看扩展名：常见 `xxx.kgm.flac` 这种，扩展名是 .flac 但内容仍是加密的。
+ */
+export async function sniffEncrypted(file: string): Promise<'kgm' | 'vpr' | null> {
+  let fh: Awaited<ReturnType<typeof open>> | undefined
+  try {
+    fh = await open(file, 'r')
+    const buf = Buffer.alloc(8)
+    const { bytesRead } = await fh.read(buf, 0, 8, 0)
+    if (bytesRead >= KGM_MAGIC.length && buf.subarray(0, KGM_MAGIC.length).equals(KGM_MAGIC)) return 'kgm'
+    if (bytesRead >= VPR_MAGIC.length && buf.subarray(0, VPR_MAGIC.length).equals(VPR_MAGIC)) return 'vpr'
+    return null
+  } catch {
+    return null
+  } finally {
+    await fh?.close()
+  }
+}
+
+const STRIP_EXT = new Set<string>([...AUDIO_EXT, ...VIDEO_EXT, '.kgm', '.vpr'])
+
+/** 层层剥掉尾部扩展名：`A - B_SQ.kgm.flac` → `A - B_SQ` */
+function cleanBase(file: string): string {
+  let base = basename(file)
+  for (;;) {
+    const ext = extname(base).toLowerCase()
+    if (!STRIP_EXT.has(ext)) break
+    base = base.slice(0, -ext.length)
+  }
+  return base.trim() || 'audio'
+}
 
 function extForFormat(format: string): string {
   const f = format.toLowerCase()
@@ -39,6 +77,15 @@ let running = false
 
 function fmtMb(bytes: number): string {
   return (bytes / 1024 / 1024).toFixed(1) + 'MB'
+}
+
+/** 清理临时目录，失败只记录不抛出 */
+async function safeRemove(dir: string): Promise<void> {
+  try {
+    await rm(dir, { recursive: true, force: true })
+  } catch (e) {
+    console.warn('[kgm] 清理临时目录失败', dir, String(e))
+  }
 }
 
 function runTool(cwd: string, timeoutMs = 180000): Promise<{ code: number; output: string }> {
@@ -101,6 +148,14 @@ export async function decryptKgmBatch(
 
   try {
     for (const file of files) {
+      // .kgg 是酷狗更新的加密格式，文件头和 kgm 一样但算法不同，现有工具解出来是垃圾
+      if (/\.kgg(\.|$)/i.test(basename(file))) {
+        result.skipped.push({
+          file,
+          reason: 'kgg 格式（酷狗新版加密），当前解密工具不支持'
+        })
+        continue
+      }
       try {
         const info = await stat(file)
         if (info.size > SIZE_LIMIT) {
@@ -145,10 +200,13 @@ export async function decryptKgmBatch(
 
       const copied: { src: string; work: string; base: string }[] = []
       for (const file of batch) {
-        const target = join(work, basename(file))
+        // 工具只认 .kgm/.vpr 结尾，所以统一改名后再交给它
+        const base = cleanBase(file)
+        const kind = (await sniffEncrypted(file)) ?? (extname(file).toLowerCase() === '.vpr' ? 'vpr' : 'kgm')
+        const target = join(work, `${base}.${kind}`)
         try {
           await copyFile(file, target)
-          copied.push({ src: file, work: target, base: parse(basename(file)).name })
+          copied.push({ src: file, work: target, base })
         } catch (e) {
           result.failed.push({ file, reason: '复制到工作区失败: ' + String(e) })
         }
@@ -166,7 +224,7 @@ export async function decryptKgmBatch(
         await runTool(work)
       } catch (e) {
         result.failed.push(...copied.map((c) => ({ file: c.src, reason: String(e) })))
-        await rm(work, { recursive: true, force: true })
+        await safeRemove(work)
         continue
       }
 
@@ -196,13 +254,8 @@ export async function decryptKgmBatch(
 
         const hitPath = join(outDir, hit)
         // 工具对无效输入也会写出垃圾文件，必须验证产出确实是可解码的音频
-        let info
-        try {
-          info = await probe(hitPath)
-        } catch {
-          info = null
-        }
-        if (!info || !info.hasAudio || info.duration < 0.3) {
+        const check = await validateMedia(hitPath)
+        if (!check.ok) {
           result.failed.push({
             file: item.src,
             reason: '解密产出不是有效音频（文件可能已损坏或不是真正的 kgm/vpr）'
@@ -212,7 +265,7 @@ export async function decryptKgmBatch(
         }
 
         try {
-          const ext = extname(hit) || extForFormat(info.format)
+          const ext = extname(hit) || extForFormat(check.format)
           const target = uniquePath(join(dirname(item.src), parse(hit).name + ext))
           await rename(hitPath, target)
           const backupDir = join(dirname(item.src), BACKUP_DIR)
@@ -224,10 +277,11 @@ export async function decryptKgmBatch(
         }
       }
 
-      await rm(work, { recursive: true, force: true })
+      // 清理失败不能影响结果：临时目录残留无害，删掉下一批还会继续
+      await safeRemove(work)
     }
 
-    await rm(root, { recursive: true, force: true })
+    await safeRemove(root)
     onProgress?.({
       phase: 'done',
       batch: batches.length,

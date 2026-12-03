@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { statSync } from 'node:fs'
 import { extname } from 'node:path'
+import * as mm from 'music-metadata'
 import { FFMPEG, FFPROBE } from './paths'
 
 export interface ProbeResult {
@@ -72,7 +73,7 @@ export function probe(file: string): Promise<ProbeResult> {
   return new Promise((resolve, reject) => {
     const child = spawn(
       FFPROBE,
-      ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', file],
+      ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file],
       { windowsHide: true }
     )
     let out = ''
@@ -80,7 +81,7 @@ export function probe(file: string): Promise<ProbeResult> {
     child.stdout.on('data', (b: Buffer) => (out += b.toString()))
     child.stderr.on('data', (b: Buffer) => (err += b.toString()))
     child.on('error', reject)
-    child.on('close', () => {
+    child.on('close', (code) => {
       try {
         const json = JSON.parse(out)
         const streams: any[] = json.streams ?? []
@@ -108,14 +109,40 @@ export function probe(file: string): Promise<ProbeResult> {
           hasVideo: Boolean(video) && video.codec_name !== 'mjpeg'
         })
       } catch (e) {
-        reject(new Error('无法读取媒体信息: ' + String(e) + ' ' + err.slice(-200)))
+        reject(
+          new Error(
+            `无法读取媒体信息: ${String(e)} | exit=${code} | 输出长度=${out.length} | ${err.slice(-300)}`
+          )
+        )
       }
     })
   })
 }
 
-/** 用 8kHz 单声道 PCM 解码整首歌，聚合成波形峰值 */
-export async function extractWaveform(file: string, buckets = 1400): Promise<number[]> {
+/**
+ * 判断文件是不是能放的声音。
+ * 先用 music-metadata（纯 JS，不开子进程，最稳），认不出的容器再用 ffprobe 兜底。
+ * 之前只用 ffprobe，一旦子进程被系统/安全软件挡掉就会误判成"坏文件"。
+ */
+export async function validateMedia(
+  file: string
+): Promise<{ ok: boolean; duration: number; format: string; why?: string }> {
+  try {
+    const meta = await mm.parseFile(file, { duration: true })
+    const duration = Number(meta.format.duration ?? 0)
+    const format = String(meta.format.container ?? meta.format.codec ?? '')
+    if (duration >= 0.3) return { ok: true, duration, format }
+    return { ok: false, duration, format, why: '读不出时长' }
+  } catch (e) {
+    const probed = await probe(file).catch(() => null)
+    if (probed && probed.hasAudio && probed.duration >= 0.3) {
+      return { ok: true, duration: probed.duration, format: probed.format }
+    }
+    return { ok: false, duration: 0, format: '', why: String(e).slice(0, 100) }
+  }
+}
+
+/** 用 8kHz 单声道 PCM 解码整首歌，聚合成波形峰值 */export async function extractWaveform(file: string, buckets = 1400): Promise<number[]> {
   return new Promise((resolve, reject) => {
     const child = spawn(
       FFMPEG,

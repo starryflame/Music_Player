@@ -3,9 +3,11 @@ import { mkdir, stat } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import Fastify, { type FastifyInstance } from 'fastify'
 import * as mm from 'music-metadata'
+import QRCode from 'qrcode'
 import { getStore, type SortDir, type SortMode } from './store'
 import { scanFolder, type ScanProgress } from './scanner'
 import { createJob, failJob, finishJob, getJob, updateJob } from './jobs'
+import { getLanInfo } from './lan'
 import {
   extractAudio,
   extractWaveform,
@@ -71,6 +73,28 @@ export async function startServer(port = 0): Promise<{ app: FastifyInstance; por
   })
 
   app.get('/api/health', async () => ({ ok: true }))
+
+  app.get('/api/stats', async () => store.stats())
+
+  app.get('/api/lan', async () => getLanInfo())
+
+  app.get('/api/lan/qr', async (_req, reply) => {
+    const info = getLanInfo()
+    if (!info.enabled || !info.url) {
+      reply.code(404).send({ error: info.error || '手机传歌未启用' })
+      return
+    }
+    const svg = await QRCode.toString(info.url, {
+      type: 'svg',
+      margin: 1,
+      width: 260,
+      errorCorrectionLevel: 'M',
+      // 标准黑白，手机相机兼容性最好
+      color: { dark: '#000000', light: '#ffffff' }
+    })
+    reply.header('Content-Type', 'image/svg+xml').header('Cache-Control', 'no-store')
+    return reply.send(svg)
+  })
 
   app.get('/api/state', async () => {
     const playlists = store.playlists.map((p) => ({

@@ -145,6 +145,13 @@ export const IconGrip = ({ size = 14, style }: IconProps) => (
   </svg>
 )
 
+export const IconPhone = ({ size = 14, style }: IconProps) => (
+  <svg {...base(size)} style={style}>
+    <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
+    <path d="M11 18.5h2" />
+  </svg>
+)
+
 export const IconX = ({ size = 14, style }: IconProps) => (
   <svg {...base(size)} style={style}>
     <path d="M6 6l12 12M18 6L6 18" />

@@ -32,6 +32,13 @@ export function defaultExportDir(): string {
   return dir
 }
 
+/** 手机传来的文件落在这里，解密后也留在这里，自动成为「手机传歌」文件夹歌单 */
+export function inboxDir(): string {
+  const dir = join(app.getPath('music'), '手机传歌')
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
+
 const EXE = process.platform === 'win32' ? '.exe' : ''
 
 function resolveBin(name: string): string {
