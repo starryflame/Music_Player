@@ -145,7 +145,7 @@ label.t{display:block;font-size:12px;color:#8b8b9d;margin:14px 0 0}
 </style></head>
 <body>
 <h1>手机传歌</h1>
-<div class="sub">选好的文件会传到电脑上的「音乐 / 手机传歌」目录。<br>加密的 .kgm 会自动解密，然后进曲库。</div>
+<div class="sub">选好的文件会传到电脑上的「手机传歌」目录。<br>加密的 .kgm 会自动解密，然后进曲库。</div>
 
 <div class="card">
   <label class="pick" for="f"><strong>选择文件</strong>可以多选<span class="fmt">kgm · mp3 · flac · wav · 视频</span></label>

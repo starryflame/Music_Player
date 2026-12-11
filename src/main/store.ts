@@ -15,6 +15,15 @@ export const VIDEO_EXT = new Set([
 
 export const KGM_EXT = new Set(['.kgm', '.vpr'])
 
+/**
+ * 磁盘目录名是英文（避免非 ASCII 路径问题），界面上一律显示中文。
+ * 文件夹歌单的名字取自目录名，所以这里做一次映射。
+ */
+const FOLDER_DISPLAY: Record<string, string> = {
+  'phone-upload': '手机传歌',
+  exports: '剪辑输出'
+}
+
 export interface Track {
   id: string
   path: string
@@ -202,7 +211,8 @@ export class Store extends EventEmitter {
       (p) => p.source === 'folder' && p.folderPath?.toLowerCase() === folderPath.toLowerCase()
     )
     if (found) return found
-    const name = folderPath.split(/[\\/]/).filter(Boolean).pop() ?? '未命名文件夹'
+    const raw = folderPath.split(/[\\/]/).filter(Boolean).pop() ?? ''
+    const name = FOLDER_DISPLAY[raw.toLowerCase()] ?? (raw || '未命名文件夹')
     return this.createPlaylist(name, 'folder', folderPath)
   }
 

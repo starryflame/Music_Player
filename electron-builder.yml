@@ -11,14 +11,12 @@ extraResources:
     to: vendor
 asarUnpack: []
 win:
+  # 不再出单文件便携版：那种 exe 每次启动都要把 429MB 解压到 %TEMP%，是启动慢的主因。
+  # 安装版装一次原地跑；绿色版用 `npm run dist:dir` 出目录，压成 zip 分发。
   target:
-    - target: portable
-      arch: [x64]
     - target: nsis
       arch: [x64]
   artifactName: ${productName}-${version}-${arch}.${ext}
-portable:
-  artifactName: 本地音乐-${version}.exe
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true

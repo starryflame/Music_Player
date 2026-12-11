@@ -45,7 +45,11 @@ export default function PhoneUpload({ onClose }: Props) {
     const tick = async () => {
       try {
         const state = await api.state()
-        const target = state.playlists.find((p) => p.name === '手机传歌' && p.source === 'folder')
+        // 优先按目录路径认（磁盘目录名是 phone-upload），旧数据按显示名兜底
+        const target =
+          state.playlists.find(
+            (p) => p.source === 'folder' && (p.folderPath ?? '').toLowerCase().endsWith('phone-upload')
+          ) ?? state.playlists.find((p) => p.name === '手机传歌' && p.source === 'folder')
         const n = target?.trackCount ?? 0
         if (!alive) return
         // 第一次拿到的数量当作基线，之后只显示「本次新增」多少

@@ -66,6 +66,17 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // 托盘右键菜单里的播放控制
+  useEffect(() => {
+    const off = window.mp?.onTrayCommand((cmd) => {
+      const p = usePlayer.getState()
+      if (cmd === 'toggle') p.toggle()
+      else if (cmd === 'next') p.next(false)
+      else if (cmd === 'prev') p.prev()
+    })
+    return () => off?.()
+  }, [])
+
   return (
     <div className="app">
       <TitleBar

@@ -55,6 +55,7 @@ declare global {
       reveal: (p: string) => Promise<void>
       openPath: (p: string) => Promise<void>
       openExportDir: () => Promise<string>
+      onTrayCommand: (cb: (cmd: 'toggle' | 'next' | 'prev') => void) => () => void
     }
   }
 }

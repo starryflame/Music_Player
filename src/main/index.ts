@@ -1,12 +1,42 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { app, BrowserWindow, dialog, ipcMain, Notification, shell } from 'electron'
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { startServer } from './server'
 import { startLanServer } from './uploadServer'
-import { defaultExportDir, isDev } from './paths'
+import { defaultExportDir, isDev, migrateLegacyLayout, portableDataDir } from './paths'
 import { getStore } from './store'
+import { createAppTray, destroyAppTray, type TrayCommand } from './tray'
 
 const DEV_PORT = 4599
+
+// ---------- 便携模式：userData（曲库 / 缓存 / 配置 / 日志）整体指到 exe 旁边 ----------
+// 必须在任何 getPath('userData') 之前执行，否则缓存已经把 C 盘那个角落写出来了
+const portableDir = portableDataDir()
+if (portableDir) {
+  app.setPath('userData', portableDir)
+  migrateLegacyLayout(portableDir)
+  migrateLibrary(portableDir)
+}
+
+/** 首次在便携目录运行时，把旧的 AppData 曲库复制过来，免得用户以为歌单丢了 */
+function migrateLibrary(root: string): void {
+  try {
+    const targetDir = join(root, 'data')
+    const target = join(targetDir, 'library.json')
+    if (existsSync(target)) return
+    const candidates = [app.getName(), 'music-player']
+    for (const name of candidates) {
+      const old = join(app.getPath('appData'), name, 'data', 'library.json')
+      if (!existsSync(old)) continue
+      mkdirSync(targetDir, { recursive: true })
+      copyFileSync(old, target)
+      log('已把旧曲库复制到便携目录', old, '→', target)
+      return
+    }
+  } catch (e) {
+    log('旧曲库迁移失败（不影响启动）', String(e))
+  }
+}
 
 // ---------- 启动日志：打包后没有控制台，出问题只能靠文件排查 ----------
 let logPath = ''
@@ -55,31 +85,101 @@ function writeBootState(state: BootState): void {
 }
 
 const prevBoot = readBootState()
-// 默认就走安全模式：这台机器上带 Chromium 沙箱 + GPU 合成时，窗口会卡在首次绘制不出来。
-// 本程序只加载本地页面和 127.0.0.1 接口，关掉沙箱换取「一定能打开」是值得的。
-// 想回到正常模式：设环境变量 MP_NORMAL_MODE=1
-const normalMode = process.env.MP_NORMAL_MODE === '1' || process.env.MP_ENABLE_GPU === '1'
-const safeMode = !normalMode
+// 默认走硬件加速（首帧快、波形滚动顺）。
+// 只有两种情况降级到安全模式：
+//   1) 上一次启动没能把窗口显示出来（boot-state.json 里 shown=false）——说明 GPU 合成把首次绘制卡死了
+//   2) 手动排障：MP_SAFE_MODE=1
+// 想无视上次的失败记录、强制正常模式：MP_NORMAL_MODE=1 或 MP_ENABLE_GPU=1
+const forceSafe = process.env.MP_SAFE_MODE === '1'
+const forceNormal = process.env.MP_NORMAL_MODE === '1' || process.env.MP_ENABLE_GPU === '1'
+const lastBootFailed = prevBoot !== null && prevBoot.shown === false
+const safeMode = forceNormal ? false : forceSafe || lastBootFailed
 
-if (!normalMode) {
-  // 显卡驱动异常 / 远程桌面 / 受限环境里，GPU 合成经常会拖死首次绘制
+if (safeMode) {
+  // 显卡驱动异常 / 远程桌面 / 受限环境里的兜底：放弃 GPU 合成，连沙箱一起关掉，
+  // 绕开 GPU 辅助进程被系统拒绝导致窗口画不出来的情况
   app.disableHardwareAcceleration()
   app.commandLine.appendSwitch('disable-gpu')
   app.commandLine.appendSwitch('disable-gpu-compositing')
-}
-if (safeMode) {
-  // 安全模式：连 Chromium 沙箱一起关掉，绕开 GPU 辅助进程被系统拒绝的情况
   app.commandLine.appendSwitch('no-sandbox')
 }
 
 writeBootState({ shown: false, safeMode, at: Date.now() })
 
+// 托盘通知 / 任务栏归类需要一个固定的 AppUserModelID，打包配置里的 appId 与此保持一致
+if (process.platform === 'win32') app.setAppUserModelId('com.local.musicplayer')
+
 log('---- 启动 ----')
 log('version', app.getVersion(), 'packaged', app.isPackaged)
-log('safeMode', safeMode, 'normalMode', normalMode, 'prevBoot', prevBoot ? JSON.stringify(prevBoot) : 'none')
+log('便携模式', portableDir ? portableDir : '关闭（数据在 AppData）', 'userData', app.getPath('userData'))
+log('safeMode', safeMode, 'lastBootFailed', lastBootFailed, 'prevBoot', prevBoot ? JSON.stringify(prevBoot) : 'none')
 
 let mainWindow: BrowserWindow | null = null
 let apiBase = ''
+// 是否处于真正的退出流程中。点右上角叉只会隐藏窗口，只有托盘菜单「退出」才把它置为 true
+let isQuitting = false
+
+function currentPort(): number {
+  return Number(apiBase.split(':').pop()) || DEV_PORT
+}
+
+/** 把窗口叫回前台；窗口已被销毁（比如渲染进程崩了）就重建一个 */
+function showMainWindow(reason = 'show'): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    log('showMainWindow(' + reason + '): 窗口不存在，重建')
+    createWindow(currentPort())
+    return
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  revealWindow(reason)
+}
+
+function sendTrayCommand(cmd: TrayCommand): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  mainWindow.webContents.send('mp:tray-command', cmd)
+}
+
+// ---------- 首次隐藏到托盘时给个提示，避免用户以为程序被关掉了 ----------
+function trayHintFile(): string {
+  return join(app.getPath('userData'), 'tray-hint.json')
+}
+
+let trayHintState: boolean | null = null
+function readTrayHintShown(): boolean {
+  try {
+    return JSON.parse(readFileSync(trayHintFile(), 'utf-8')).shown === true
+  } catch {
+    return false
+  }
+}
+
+function notifyFirstHide(): void {
+  if (trayHintState === null) trayHintState = readTrayHintShown()
+  if (trayHintState) return
+  trayHintState = true
+  try {
+    writeFileSync(trayHintFile(), JSON.stringify({ shown: true }), 'utf-8')
+  } catch {
+    /* ignore */
+  }
+  if (!Notification.isSupported()) return
+  try {
+    new Notification({
+      title: '本地音乐已收进托盘，音乐不会中断',
+      body: '要彻底退出，请右键任务栏托盘里的小图标选「退出本地音乐」。若看不到图标，点任务栏的 ^ 展开隐藏图标。',
+      silent: true
+    }).show()
+  } catch {
+    /* 通知不可用就算了，不影响隐藏 */
+  }
+}
+
+function quitApp(): void {
+  log('quitApp: 从托盘退出')
+  isQuitting = true
+  destroyAppTray()
+  app.quit()
+}
 
 function revealWindow(reason: string): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -95,7 +195,10 @@ function revealWindow(reason: string): void {
   mainWindow.show()
   mainWindow.focus()
   log('reveal (' + reason + '): after visible=' + mainWindow.isVisible())
-  if (mainWindow.isVisible()) {
+  // 只有「窗口显示出来且页面确实加载完了」才算这次启动成功。
+  // 如果只是被 2.5s 超时兜底强行 show()、页面还在转圈，就不写 shown=true，
+  // 让下一次启动能降级到安全模式自愈（否则会一直卡在黑屏窗口上）。
+  if (mainWindow.isVisible() && !mainWindow.webContents.isLoading()) {
     writeBootState({ shown: true, safeMode, at: Date.now() })
   }
 }
@@ -149,6 +252,18 @@ function createWindow(port: number): void {
 
   mainWindow.webContents.on('console-message', (_e, level, message) => {
     log('renderer-console', level, String(message).slice(0, 200).replace(/\n/g, ' '))
+  })
+
+  mainWindow.on('close', (e) => {
+    if (isQuitting) {
+      log('event close: 退出流程中，放行')
+      return
+    }
+    // 点右上角叉：不结束进程，只藏进托盘，播放和手机传歌服务保持运行
+    e.preventDefault()
+    log('event close: 隐藏到托盘')
+    mainWindow?.hide()
+    notifyFirstHide()
   })
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -207,10 +322,7 @@ if (!gotLock) {
 } else {
   app.on('second-instance', () => {
     log('second-instance 事件')
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      revealWindow('second-instance')
-    }
+    showMainWindow('second-instance')
   })
 
   app.whenReady().then(async () => {
@@ -239,23 +351,34 @@ if (!gotLock) {
 
     createWindow(port)
 
+    // 常驻托盘：右击小图标可以显示窗口、控制播放、真正退出
+    const tray = createAppTray({
+      onShow: () => showMainWindow('tray-click'),
+      onQuit: () => quitApp(),
+      onCommand: (cmd) => sendTrayCommand(cmd)
+    })
+    log('tray created', Boolean(tray))
+
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow(Number(apiBase.split(':').pop()))
+      if (BrowserWindow.getAllWindows().length === 0) createWindow(currentPort())
+      else showMainWindow('activate')
     })
   })
 
+  // 有托盘常驻，窗口关掉也不退出进程（窗口通常只是 hide，不会走到这里）
   app.on('window-all-closed', () => {
-    log('window-all-closed')
-    if (process.platform !== 'darwin') app.quit()
+    log('window-all-closed, isQuitting=' + isQuitting)
   })
 
   app.on('before-quit', () => {
+    isQuitting = true
     log('before-quit')
     try {
       getStore().flush()
     } catch {
       /* ignore */
     }
+    destroyAppTray()
   })
 
   process.on('uncaughtException', (e) => log('uncaughtException', String(e?.stack ?? e)))

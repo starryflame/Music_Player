@@ -11,7 +11,15 @@ const api = {
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke('app:pick-folder'),
   reveal: (filePath: string): Promise<void> => ipcRenderer.invoke('app:reveal', filePath),
   openPath: (filePath: string): Promise<void> => ipcRenderer.invoke('app:open-path', filePath),
-  openExportDir: (): Promise<string> => ipcRenderer.invoke('app:export-dir')
+  openExportDir: (): Promise<string> => ipcRenderer.invoke('app:export-dir'),
+  /** 托盘菜单里的播放控制（toggle / next / prev），返回取消订阅函数 */
+  onTrayCommand: (cb: (cmd: 'toggle' | 'next' | 'prev') => void): (() => void) => {
+    const listener = (_e: unknown, cmd: 'toggle' | 'next' | 'prev'): void => cb(cmd)
+    ipcRenderer.on('mp:tray-command', listener)
+    return () => {
+      ipcRenderer.removeListener('mp:tray-command', listener)
+    }
+  }
 }
 
 contextBridge.exposeInMainWorld('mp', api)
