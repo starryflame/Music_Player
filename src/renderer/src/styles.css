@@ -1251,3 +1251,145 @@ select {
     transform: rotate(360deg);
   }
 }
+
+/* ---------- B 站下载 ---------- */
+
+.bili-title-icon {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: -2px;
+  margin-right: 6px;
+  color: var(--accent);
+}
+
+.bili-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.bili-avatar {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--active);
+}
+
+.bili-account-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.bili-account-name {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bili-account-name .badge {
+  font-size: 10px;
+}
+
+.bili-login {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  margin-bottom: 14px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.bili-qr {
+  width: 116px;
+  height: 116px;
+  flex-shrink: 0;
+  padding: 6px;
+  background: #fff;
+  border-radius: 8px;
+}
+
+.bili-qr > div,
+.bili-qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bili-qr-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 11px;
+  color: #666;
+}
+
+.bili-login-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.bili-login-state {
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.bili-video {
+  display: flex;
+  gap: 12px;
+  padding: 10px;
+  margin-bottom: 12px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.bili-cover {
+  width: 112px;
+  height: 66px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--active);
+}
+
+.bili-video-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.bili-video-title {
+  font-size: 12.5px;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bili-meta {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+select.bili-part {
+  margin-top: 8px;
+  height: 28px;
+  padding: 0 6px;
+  font-size: 12px;
+}

@@ -1,4 +1,14 @@
-import type { Job, Playlist, Segment, SortDir, SortMode, Track } from './types'
+import type {
+  BiliQrPoll,
+  BiliStatus,
+  BiliVideo,
+  Job,
+  Playlist,
+  Segment,
+  SortDir,
+  SortMode,
+  Track
+} from './types'
 
 const fallbackBase = (() => {
   const q = new URLSearchParams(location.search).get('api')
@@ -86,6 +96,22 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body)
     }),
+  // ---------- B 站 ----------
+  biliStatus: () => req<BiliStatus>('/api/bili/status'),
+  biliQr: () => req<{ key: string; svg: string }>('/api/bili/login/qr', { method: 'POST', body: '{}' }),
+  biliPoll: (key: string) => req<BiliQrPoll>(`/api/bili/login/poll?key=${encodeURIComponent(key)}`),
+  biliLogout: () => req<{ ok: boolean }>('/api/bili/logout', { method: 'POST', body: '{}' }),
+  biliParse: (url: string) =>
+    req<BiliVideo>('/api/bili/parse', { method: 'POST', body: JSON.stringify({ url }) }),
+  biliDownload: (body: {
+    bvid: string
+    cid: number
+    title: string
+    part?: string
+    author?: string
+    cover?: string
+    url?: string
+  }) => req<{ jobId: string }>('/api/bili/download', { method: 'POST', body: JSON.stringify(body) }),
   streamUrl: (id: string) => `${BASE}/api/stream/${id}`,
   coverUrl: (id: string) => `${BASE}/api/cover/${id}`,
   absolute: (path: string) => (path.startsWith('http') ? path : BASE + path)

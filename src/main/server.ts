@@ -17,7 +17,15 @@ import {
   renderSegments,
   type Segment
 } from './ffmpeg'
-import { defaultExportDir, tempDir } from './paths'
+import { defaultExportDir, biliDir, tempDir } from './paths'
+import {
+  authState as biliAuthState,
+  downloadAudio as biliDownloadAudio,
+  logout as biliLogout,
+  qrLoginPoll,
+  qrLoginStart,
+  resolveVideo
+} from './bilibili'
 
 const WEB_FRIENDLY = new Set(['.mp3', '.flac', '.wav', '.m4a', '.aac', '.ogg', '.opus'])
 const coverCache = new Map<string, { mime: string; data: Buffer }>()
@@ -380,6 +388,99 @@ export async function startServer(port = 0): Promise<{ app: FastifyInstance; por
       }
     })()
     return { jobId: job.id, outputPath: outPath }
+  })
+
+  // ---------------- B 站：扫码登录 / 解析 / 抓音轨 ----------------
+
+  app.get('/api/bili/status', async () => biliAuthState())
+
+  app.post('/api/bili/login/qr', async () => {
+    const { key, url } = await qrLoginStart()
+    const svg = await QRCode.toString(url, {
+      type: 'svg',
+      margin: 1,
+      width: 220,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#000000', light: '#ffffff' }
+    })
+    return { key, svg }
+  })
+
+  app.get('/api/bili/login/poll', async (req, reply) => {
+    const { key } = req.query as { key?: string }
+    if (!key) {
+      reply.code(400).send({ error: '缺少 qrcode_key' })
+      return
+    }
+    return qrLoginPoll(key)
+  })
+
+  app.post('/api/bili/logout', async () => {
+    biliLogout()
+    return { ok: true }
+  })
+
+  app.post('/api/bili/parse', async (req, reply) => {
+    const { url } = (req.body ?? {}) as { url?: string }
+    if (!url || !url.trim()) {
+      reply.code(400).send({ error: '请先粘贴视频链接' })
+      return
+    }
+    try {
+      return await resolveVideo(url)
+    } catch (e) {
+      reply.code(400).send({ error: e instanceof Error ? e.message : String(e) })
+    }
+  })
+
+  app.post('/api/bili/download', async (req, reply) => {
+    const body = (req.body ?? {}) as {
+      bvid?: string
+      cid?: number
+      title?: string
+      part?: string
+      author?: string
+      cover?: string
+      url?: string
+    }
+    if (!/^BV[0-9A-Za-z]{10}$/.test(body.bvid ?? '')) {
+      reply.code(400).send({ error: '视频号无效' })
+      return
+    }
+    const cid = Number(body.cid)
+    if (!Number.isFinite(cid) || cid <= 0) {
+      reply.code(400).send({ error: 'cid 无效（请先解析视频）' })
+      return
+    }
+
+    const job = createJob('bili', '准备下载…')
+    void (async () => {
+      try {
+        const saved = await biliDownloadAudio({
+          bvid: body.bvid!,
+          cid,
+          title: body.title || '未命名音频',
+          part: body.part,
+          author: body.author,
+          cover: body.cover,
+          url: body.url,
+          onProgress: (pct, message) =>
+            updateJob(job.id, { progress: Math.min(95, Math.round(pct * 0.92)), message })
+        })
+        updateJob(job.id, { progress: 97, message: '写入曲库…' })
+        // 复用扫描逻辑：读标签、入库、生成 / 同步「B站音频」文件夹歌单
+        await scanFolder(biliDir(), { decryptKgm: false })
+        const track = store.getTrackByPath(saved.path)
+        finishJob(
+          job.id,
+          { path: saved.path, title: saved.title, size: saved.size, trackId: track?.id },
+          `已保存：${saved.title}`
+        )
+      } catch (e) {
+        failJob(job.id, e)
+      }
+    })()
+    return { jobId: job.id }
   })
 
   await app.listen({ host: '127.0.0.1', port })

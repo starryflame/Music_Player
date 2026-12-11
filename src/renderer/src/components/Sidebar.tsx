@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useLib } from '../store'
 import type { Playlist } from '../types'
-import { IconFolder, IconImport, IconList, IconMusic, IconPlus, IconScissors, IconTrash } from '../icons'
+import { IconBili, IconFolder, IconImport, IconList, IconMusic, IconPlus, IconScissors, IconTrash } from '../icons'
 
 interface Props {
   onOpenScan: () => void
+  onOpenBili: () => void
 }
 
-export default function Sidebar({ onOpenScan }: Props) {
+export default function Sidebar({ onOpenScan, onOpenBili }: Props) {
   const { playlists, view, tracks, openLibrary, openPlaylist, openEditor, createPlaylist, deletePlaylist } =
     useLib()
   const [creating, setCreating] = useState(false)
@@ -121,6 +122,12 @@ export default function Sidebar({ onOpenScan }: Props) {
       </div>
 
       <div className="side-footer">
+        <button className="side-item" onClick={onOpenBili} title="粘贴 B 站视频链接，抓取音频入库">
+          <span className="side-icon">
+            <IconBili size={14} />
+          </span>
+          <span className="side-label">B站下载</span>
+        </button>
         <button className="side-item" onClick={onOpenScan}>
           <span className="side-icon">
             <IconImport size={14} />

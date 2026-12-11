@@ -21,7 +21,8 @@ export const KGM_EXT = new Set(['.kgm', '.vpr'])
  */
 const FOLDER_DISPLAY: Record<string, string> = {
   'phone-upload': '手机传歌',
-  exports: '剪辑输出'
+  exports: '剪辑输出',
+  bilibili: 'B站音频'
 }
 
 export interface Track {

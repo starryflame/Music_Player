@@ -1,13 +1,14 @@
 import { useUi } from '../store'
-import { IconImport, IconPhone, IconScissors, IconSearch } from '../icons'
+import { IconBili, IconImport, IconPhone, IconScissors, IconSearch } from '../icons'
 
 interface Props {
   onOpenScan: () => void
   onOpenEditor: () => void
   onOpenPhone: () => void
+  onOpenBili: () => void
 }
 
-export default function TitleBar({ onOpenScan, onOpenEditor, onOpenPhone }: Props) {
+export default function TitleBar({ onOpenScan, onOpenEditor, onOpenPhone, onOpenBili }: Props) {
   const search = useUi((s) => s.search)
   const setSearch = useUi((s) => s.setSearch)
 
@@ -32,6 +33,9 @@ export default function TitleBar({ onOpenScan, onOpenEditor, onOpenPhone }: Prop
         )}
       </div>
       <div className="tb-spacer" />
+      <button className="btn no-drag" onClick={onOpenBili} title="粘贴 B 站视频链接，抓取音频入库">
+        <IconBili /> B站下载
+      </button>
       <button className="btn no-drag" onClick={onOpenPhone} title="用手机扫码传歌">
         <IconPhone /> 手机传歌
       </button>

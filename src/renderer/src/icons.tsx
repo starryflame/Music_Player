@@ -177,3 +177,19 @@ export const IconArrowDown = ({ size = 12, style }: IconProps) => (
     <path d="M12 5v14M6 13l6 6 6-6" />
   </svg>
 )
+
+/** 小电视机 + 播放三角，用作 B 站下载入口 */
+export const IconBili = ({ size = 14, style }: IconProps) => (
+  <svg {...base(size)} style={style}>
+    <rect x="3" y="7" width="18" height="13" rx="2.5" />
+    <path d="M8 3.5 12 6.5l4-3" />
+    <path d="M10.6 11.4v4.2l3.8-2.1z" fill="currentColor" stroke="none" />
+  </svg>
+)
+
+export const IconDownload = ({ size = 14, style }: IconProps) => (
+  <svg {...base(size)} style={style}>
+    <path d="M12 4v10M8 10.5l4 4 4-4" />
+    <path d="M5 19.5h14" />
+  </svg>
+)

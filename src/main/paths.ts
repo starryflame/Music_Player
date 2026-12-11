@@ -113,6 +113,11 @@ export function inboxDir(): string {
   return ensureDir(join(mediaBase(), 'phone-upload'))
 }
 
+/** B 站下载的音频落这里（界面显示为「B站音频」），自动生成同名文件夹歌单 */
+export function biliDir(): string {
+  return ensureDir(join(mediaBase(), 'bilibili'))
+}
+
 const EXE = process.platform === 'win32' ? '.exe' : ''
 
 function resolveBin(name: string): string {

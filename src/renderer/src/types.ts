@@ -41,6 +41,46 @@ export interface Job {
   error?: string
 }
 
+export interface BiliProfile {
+  mid: string
+  name: string
+  avatar: string
+  vip: boolean
+}
+
+export interface BiliStatus {
+  loggedIn: boolean
+  profile?: BiliProfile
+  dir: string
+}
+
+export interface BiliPage {
+  cid: number
+  page: number
+  part: string
+  duration: number
+}
+
+export interface BiliVideo {
+  bvid: string
+  aid: number
+  title: string
+  cover: string
+  duration: number
+  author: string
+  authorId: number
+  url: string
+  desc: string
+  pages: BiliPage[]
+  page: number
+}
+
+export interface BiliQrPoll {
+  state: 'waiting' | 'scanned' | 'confirmed' | 'expired' | 'error'
+  message: string
+  profile?: BiliProfile
+}
+
 export interface Segment {
   id: string
   start: number

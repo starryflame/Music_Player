@@ -6,6 +6,7 @@ import EditorView from './components/EditorView'
 import PlayerBar from './components/PlayerBar'
 import ScanModal from './components/ScanModal'
 import PhoneUpload from './components/PhoneUpload'
+import BiliModal from './components/BiliModal'
 import Toasts from './components/Toasts'
 import { useLib } from './store'
 import { usePlayer } from './player'
@@ -17,6 +18,7 @@ export default function App() {
   const openEditor = useLib((s) => s.openEditor)
   const [scanOpen, setScanOpen] = useState(false)
   const [phoneOpen, setPhoneOpen] = useState(false)
+  const [biliOpen, setBiliOpen] = useState(false)
 
   useEffect(() => {
     void init()
@@ -83,13 +85,15 @@ export default function App() {
         onOpenScan={() => setScanOpen(true)}
         onOpenEditor={() => openEditor()}
         onOpenPhone={() => setPhoneOpen(true)}
+        onOpenBili={() => setBiliOpen(true)}
       />
-      <Sidebar onOpenScan={() => setScanOpen(true)} />
+      <Sidebar onOpenScan={() => setScanOpen(true)} onOpenBili={() => setBiliOpen(true)} />
       <main className="main">{view.type === 'editor' ? <EditorView /> : <LibraryView />}</main>
       <PlayerBar />
       <Toasts />
       {scanOpen && <ScanModal onClose={() => setScanOpen(false)} />}
       {phoneOpen && <PhoneUpload onClose={() => setPhoneOpen(false)} />}
+      {biliOpen && <BiliModal onClose={() => setBiliOpen(false)} />}
     </div>
   )
 }
