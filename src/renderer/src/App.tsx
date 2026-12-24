@@ -88,7 +88,7 @@ export default function App() {
         onOpenBili={() => setBiliOpen(true)}
       />
       <Sidebar onOpenScan={() => setScanOpen(true)} onOpenBili={() => setBiliOpen(true)} />
-      <main className="main">{view.type === 'editor' ? <EditorView /> : <LibraryView />}</main>
+      <main className="main">{view.type === 'editor' ? <EditorView /> : <LibraryView onImport={() => setScanOpen(true)} />}</main>
       <PlayerBar />
       <Toasts />
       {scanOpen && <ScanModal onClose={() => setScanOpen(false)} />}

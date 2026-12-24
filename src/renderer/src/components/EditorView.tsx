@@ -89,9 +89,9 @@ export default function EditorView() {
   useEffect(() => {
     if (!prepared || !containerRef.current) return
     const colors = {
-      waveColor: '#3a3a52',
-      progressColor: '#7c8cff',
-      cursorColor: '#e8e8f0'
+      waveColor: '#79bad8',
+      progressColor: '#007e99',
+      cursorColor: '#234369'
     }
     const ws = WaveSurfer.create({
       container: containerRef.current,

@@ -5,7 +5,7 @@ import type { Track } from './types'
 export const audio = new Audio()
 audio.preload = 'auto'
 
-export type RepeatMode = 'off' | 'all' | 'one'
+export type PlaybackMode = 'sequence' | 'repeat-all' | 'repeat-one' | 'shuffle'
 
 interface PlayerState {
   queue: Track[]
@@ -15,8 +15,7 @@ interface PlayerState {
   duration: number
   volume: number
   muted: boolean
-  shuffle: boolean
-  repeat: RepeatMode
+  mode: PlaybackMode
   contextName: string
   playQueue: (tracks: Track[], startIndex: number, contextName?: string) => void
   playSingle: (track: Track) => void
@@ -26,8 +25,7 @@ interface PlayerState {
   seek: (t: number) => void
   setVolume: (v: number) => void
   toggleMute: () => void
-  toggleShuffle: () => void
-  cycleRepeat: () => void
+  cycleMode: () => void
   removeFromQueue: (trackId: string) => void
   clearQueue: () => void
 }
@@ -40,15 +38,19 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   duration: 0,
   volume: Number(localStorage.getItem('mp.volume') ?? 0.8),
   muted: false,
-  shuffle: false,
-  repeat: 'off',
+  mode: 'repeat-all',
   contextName: '',
 
   playQueue: (tracks, startIndex, contextName) => {
     if (!tracks.length) return
     const idx = Math.max(0, Math.min(startIndex, tracks.length - 1))
-    set({ queue: tracks, index: idx, contextName: contextName ?? get().contextName })
-    const track = tracks[idx]
+    const selected = tracks[idx]
+    const queue = get().mode === 'shuffle'
+      ? shuffleAfter(selected, tracks.filter((track) => track.id !== selected.id))
+      : tracks
+    const queueIndex = 0
+    set({ queue, index: queueIndex, contextName: contextName ?? get().contextName })
+    const track = queue[queueIndex]
     audio.src = api.streamUrl(track.id)
     audio.currentTime = 0
     void audio.play().catch(() => set({ playing: false }))
@@ -72,31 +74,35 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
 
   next: (auto = false) => {
-    const { queue, index, shuffle, repeat } = get()
+    const { queue, index, mode } = get()
     if (!queue.length) return
-    if (auto && repeat === 'one') {
+    if (auto && mode === 'repeat-one') {
       audio.currentTime = 0
       void audio.play()
       return
     }
-    let nextIndex: number
-    if (shuffle && queue.length > 1) {
-      do {
-        nextIndex = Math.floor(Math.random() * queue.length)
-      } while (nextIndex === index)
-    } else {
-      nextIndex = index + 1
-    }
+    let nextQueue = queue
+    let nextIndex = index + 1
     if (nextIndex >= queue.length) {
-      if (repeat === 'all' || !auto) nextIndex = 0
-      else {
+      if (mode === 'sequence' && auto) {
+        set({ playing: false })
+        audio.pause()
+        return
+      }
+      if (mode === 'shuffle') {
+        const lastTrack = queue[index]
+        nextQueue = shuffleCycle(queue, lastTrack)
+        nextIndex = 0
+      } else if (mode === 'repeat-all') {
+        nextIndex = 0
+      } else {
         set({ playing: false })
         audio.pause()
         return
       }
     }
-    const track = queue[nextIndex]
-    set({ index: nextIndex, time: 0, duration: track.duration || 0 })
+    const track = nextQueue[nextIndex]
+    set({ queue: nextQueue, index: nextIndex, time: 0, duration: track.duration || 0 })
     audio.src = api.streamUrl(track.id)
     void audio.play().catch(() => set({ playing: false }))
     set({ playing: true })
@@ -138,17 +144,19 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     set({ muted })
   },
 
-  // 随机与单曲循环语义冲突（随机管顺序、单曲循环管重复），互斥处理
-  toggleShuffle: () =>
+  cycleMode: () =>
     set((s) => {
-      const shuffle = !s.shuffle
-      return { shuffle, repeat: shuffle && s.repeat === 'one' ? 'off' : s.repeat }
-    }),
-
-  cycleRepeat: () =>
-    set((s) => {
-      const repeat: RepeatMode = s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off'
-      return { repeat, shuffle: repeat === 'one' ? false : s.shuffle }
+      const modes: PlaybackMode[] = ['sequence', 'repeat-all', 'repeat-one', 'shuffle']
+      const mode = modes[(modes.indexOf(s.mode) + 1) % modes.length]
+      if (mode === 'shuffle' && s.index >= 0 && s.queue.length > 1) {
+        const current = s.queue[s.index]
+        return {
+          mode,
+          queue: shuffleAfter(current, s.queue.filter((track) => track.id !== current.id)),
+          index: 0
+        }
+      }
+      return { mode }
     }),
 
   removeFromQueue: (trackId) => {
@@ -191,3 +199,21 @@ audio.addEventListener('error', () => {
   }
   usePlayer.setState({ playing: false })
 })
+
+function shuffleAfter(current: Track | undefined, remaining: Track[]): Track[] {
+  const shuffled = [...remaining]
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+  }
+  return current ? [current, ...shuffled] : shuffled
+}
+
+function shuffleCycle(queue: Track[], previous: Track): Track[] {
+  const shuffled = shuffleAfter(undefined, [...queue])
+  if (shuffled.length > 1 && shuffled[0].id === previous.id) {
+    const swapIndex = 1 + Math.floor(Math.random() * (shuffled.length - 1))
+    ;[shuffled[0], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[0]]
+  }
+  return shuffled
+}

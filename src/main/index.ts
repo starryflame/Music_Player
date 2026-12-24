@@ -211,12 +211,12 @@ function createWindow(port: number): void {
     minWidth: 1000,
     minHeight: 640,
     show: false,
-    backgroundColor: '#0e0e13',
+    backgroundColor: '#f5fbff',
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
     titleBarOverlay: {
-      color: '#0e0e13',
-      symbolColor: '#9c9cab',
+      color: '#f5fbff',
+      symbolColor: '#385a76',
       height: 38
     },
     webPreferences: {

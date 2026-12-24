@@ -65,16 +65,14 @@ export default function PlayerBar() {
     duration,
     volume,
     muted,
-    shuffle,
-    repeat,
+    mode,
     toggle,
     next,
     prev,
     seek,
     setVolume,
     toggleMute,
-    toggleShuffle,
-    cycleRepeat
+    cycleMode
   } = usePlayer()
 
   const track = queue[index]
@@ -118,13 +116,6 @@ export default function PlayerBar() {
 
       <div className="player-center">
         <div className="controls">
-          <button
-            className={'ctrl' + (shuffle ? ' on' : '')}
-            onClick={toggleShuffle}
-            title={shuffle ? '随机播放：已开启（与单曲循环互斥）' : '随机播放'}
-          >
-            <IconShuffle size={15} />
-          </button>
           <button className="ctrl" onClick={prev} title="上一首">
             <IconPrev size={16} />
           </button>
@@ -135,17 +126,28 @@ export default function PlayerBar() {
             <IconNext size={16} />
           </button>
           <button
-            className={'ctrl' + (repeat !== 'off' ? ' on' : '')}
-            onClick={cycleRepeat}
-            title={
-              repeat === 'one'
-                ? '单曲循环（再点切换为不循环）'
-                : repeat === 'all'
-                  ? '列表循环（再点切换为单曲循环）'
-                  : '不循环（点按切换为列表循环）'
-            }
+            className={'ctrl mode-button mode-' + mode}
+            onClick={cycleMode}
+            title={{
+              sequence: '顺序播放，不循环',
+              'repeat-all': '列表循环',
+              'repeat-one': '单曲循环',
+              shuffle: '随机播放，本轮不重复'
+            }[mode]}
+            aria-label={{
+              sequence: '顺序播放，不循环',
+              'repeat-all': '列表循环',
+              'repeat-one': '单曲循环',
+              shuffle: '随机播放'
+            }[mode]}
           >
-            {repeat === 'one' ? <IconRepeatOne size={15} /> : <IconRepeat size={15} />}
+            {mode === 'repeat-one' ? (
+              <IconRepeatOne size={17} />
+            ) : mode === 'shuffle' ? (
+              <IconShuffle size={17} />
+            ) : (
+              <IconRepeat size={17} />
+            )}
           </button>
         </div>
         <div className="progress-row">

@@ -1,0 +1,39 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 150">
+ <defs>
+  <linearGradient id="sky"><stop stop-color="#e0f6ff"/><stop offset=".66" stop-color="#94deef"/><stop offset="1" stop-color="#a3c5fa"/></linearGradient>
+  <linearGradient id="mist"><stop stop-color="#e0f6ff"/><stop offset=".55" stop-color="#e0f6ff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="fur" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#d9f3ff"/></linearGradient>
+  <pattern id="snow" width="91" height="64" patternUnits="userSpaceOnUse"><path fill="white" d="M22 7l1 5 4 1-4 1-1 5-1-5-4-1 4-1Z"/><g fill="#fff"><circle cx="64" cy="22" r="2"/><circle cx="10" cy="46" r="1.5"/><circle cx="44" cy="54" r="1"/></g></pattern>
+  <path id="pine" d="M0 0l-11 25h5l-11 17h7l-12 20h44L10 42h7L6 25h5Z"/>
+  <path id="arm" d="M0 0V-23M-6-17L0-11 6-17"/>
+  <g id="crystal" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><use href="#arm"/><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/></g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H600V150H0Z"/>
+ <path fill="#c7faff" opacity=".64" d="M0 120Q180 120 339 0h71Q236 108 0 120"/>
+ <path fill="#e3f6ff" d="M0 130L130 60l54 26 96-56 78 66 95-47 45 32 76-53 26 21v101H0"/>
+ <path fill="#b4ddf6" d="M280 30l78 66-53 19-45-40 31 6-14-20 14 2ZM574 28l-19 40 21-8-35 61 59-14V49Z"/>
+ <g fill="#80c5e2"><use href="#pine" x="330" y="56"/><use href="#pine" x="300" y="78"/><use href="#pine" x="512" y="72"/><use href="#pine" x="567" y="55"/></g>
+ <g fill="#f4feff"><use href="#pine" x="353" y="72"/><use href="#pine" x="540" y="80"/><use href="#pine" x="589" y="64"/><path d="M0 110Q140 69 320 110T600 89V150H0Z"/></g>
+ <path fill="#d3efff" d="M97 150Q261 84 430 119T600 109v41Z"/>
+ <path fill="url(#snow)" d="M0 0H600V150H0Z"/>
+ <use href="#crystal" transform="translate(225 56) rotate(15) scale(1.35)"/><use href="#crystal" transform="translate(516 31) rotate(-12) scale(.72)"/>
+ <path fill="url(#mist)" d="M0 0H600V150H0Z"/>
+ <g transform="translate(430 84) rotate(-7)">
+  <ellipse cy="47" rx="68" ry="8" fill="#83c6e6" opacity=".45"/>
+  <g fill="url(#fur)" stroke="#86c4e5" stroke-width="2">
+   <ellipse cy="27" rx="36" ry="24"/>
+   <ellipse cx="-16" cy="-47" rx="12" ry="31" transform="rotate(-12 -16 -47)"/>
+   <ellipse cx="16" cy="-47" rx="12" ry="31" transform="rotate(14 16 -47)"/>
+   <ellipse rx="42" ry="34"/>
+  </g>
+  <path stroke="#a5eeea" stroke-width="9" stroke-linecap="round" d="M-20-63l4 19M21-63l-5 19"/>
+  <path fill="none" stroke="#3687bd" stroke-width="6" d="M-44 0a44 37 0 0 1 88 0"/>
+  <g fill="#61e3df" stroke="#398abb" stroke-width="3"><rect x="-49" y="-12" width="13" height="26" rx="6"/><rect x="36" y="-12" width="13" height="26" rx="6"/></g>
+  <path stroke="#ffbdd3" stroke-width="6" stroke-linecap="round" d="M-25 10h6M19 10h6"/>
+  <path fill="none" stroke="#225581" stroke-width="3" stroke-linecap="round" d="M-21 3q5-7 10 0M11 3q5-7 10 0M-5 9q2 5 5 0 3 5 5 0"/>
+  <path fill="none" stroke="#209ab8" stroke-width="13" stroke-linecap="round" d="M23 27Q54 40 78 18"/>
+  <path fill="none" stroke="#36ccc7" stroke-width="13" stroke-linecap="round" d="M-29 23Q0 39 29 23"/>
+  <use href="#crystal" transform="translate(21 27) scale(.29)" stroke-width="4"/>
+ </g>
+ <path fill="#3189ba" d="M360 30l20-6v18a5 4 0 1 1-3-4V30l-14 4v13a5 4 0 1 1-3-4Z"/>
+</svg>

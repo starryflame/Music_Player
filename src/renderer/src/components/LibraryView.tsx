@@ -16,7 +16,7 @@ const SORT_LABELS: { value: SortMode; label: string }[] = [
   { value: 'random', label: '随机顺序' }
 ]
 
-export default function LibraryView() {
+export default function LibraryView({ onImport }: { onImport: () => void }) {
   const view = useLib((s) => s.view)
   const tracks = useLib((s) => s.currentTracks)
   const playlist = useLib((s) => s.currentPlaylist)
@@ -127,63 +127,62 @@ export default function LibraryView() {
             )}
           </div>
         </div>
-        <div className="view-actions">
-          {isPlaylist && (
-            <>
-              <select
-                className="sort-select"
-                value={playlist?.sortMode ?? 'manual'}
-                onChange={(e) => changeSort(e.target.value as SortMode)}
-                title="排序方式"
-              >
-                {SORT_LABELS.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-              <button
-                className="btn"
-                title="切换升降序"
-                onClick={() => changeSort(playlist?.sortMode ?? 'manual', playlist?.sortDir === 'asc' ? 'desc' : 'asc')}
-              >
-                {playlist?.sortDir === 'desc' ? '↓' : '↑'}
-              </button>
-            </>
-          )}
-          <button
-            className="btn primary"
-            disabled={!filtered.length}
-            onClick={() => playQueue(filtered, 0, title)}
-          >
-            <IconPlay size={12} /> 播放全部
-          </button>
-        </div>
       </div>
-
       <div className="content-pad">
         <div className="toolbar">
-          <span>
-            {playlist?.sortMode === 'manual' && isPlaylist
-              ? '拖动左侧手柄可以调整顺序（切到手动顺序后生效）'
-              : '双击任意歌曲开始播放'}
-          </span>
+          <span>{search.trim() ? `找到 ${filtered.length} 首歌曲` : '歌曲列表'}</span>
+          <div className="view-actions">
+            {isPlaylist && (
+              <>
+                <select
+                  className="sort-select"
+                  value={playlist?.sortMode ?? 'manual'}
+                  onChange={(e) => changeSort(e.target.value as SortMode)}
+                  title="排序方式"
+                >
+                  {SORT_LABELS.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="btn"
+                  title="切换升降序"
+                  onClick={() => changeSort(playlist?.sortMode ?? 'manual', playlist?.sortDir === 'asc' ? 'desc' : 'asc')}
+                >
+                  {playlist?.sortDir === 'desc' ? '↓' : '↑'}
+                </button>
+              </>
+            )}
+            <button
+              className="btn primary"
+              disabled={!filtered.length}
+              onClick={() => playQueue(filtered, 0, title)}
+            >
+              <IconPlay size={12} /> 播放全部
+            </button>
+          </div>
         </div>
-        <TrackList
-          tracks={filtered}
-          sortable={Boolean(isPlaylist && playlist?.sortMode === 'manual')}
-          onReorder={handleReorder}
-          currentContextName={title}
-          onEditTrack={(track) => openEditor(track.id)}
-          onRemoveTrack={handleRemove}
-          removeLabel={isPlaylist ? '从歌单移除' : '从曲库移除（不删文件）'}
-          emptyTitle={isPlaylist ? '这个歌单还是空的' : '曲库还是空的'}
-          emptyText={
-            isPlaylist
-              ? '在「全部歌曲」里点歌曲右侧的 + 号，就能把它加进这个歌单。'
-              : '点右上角「导入文件夹」，选择包含音乐的目录。加密的 .kgm 文件会自动解密并入库。'
-          }
-        />
+        {!isPlaylist && !tracks.length && !search.trim() ? (
+          <div className="empty-state welcome">
+            <h3>把喜欢的音乐带进来</h3>
+            <p>选择音乐文件夹，自动整理歌曲和歌单。</p>
+            <button className="btn primary" onClick={onImport}>导入文件夹</button>
+          </div>
+        ) : (
+          <TrackList
+            tracks={filtered}
+            sortable={Boolean(isPlaylist && playlist?.sortMode === 'manual')}
+            onReorder={handleReorder}
+            currentContextName={title}
+            onEditTrack={(track) => openEditor(track.id)}
+            onRemoveTrack={handleRemove}
+            removeLabel={isPlaylist ? '从歌单移除' : '从曲库移除（不删文件）'}
+            emptyTitle={search.trim() ? '没有找到匹配的歌曲' : '这个歌单还是空的'}
+            emptyText={search.trim() ? '试试其他歌名、歌手或专辑。' : '在「全部歌曲」里点歌曲右侧的 + 号，就能把它加进这个歌单。'}
+          />
+        )}
       </div>
     </>
   )
